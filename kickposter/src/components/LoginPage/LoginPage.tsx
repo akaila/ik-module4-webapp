@@ -1,6 +1,5 @@
 import React from "react";
 import { User } from "../../types";
-import { getUsersBackend, setUsersBackend } from "../../utils";
 import "./LoginPage.css";
 
 interface LoginProps {
@@ -15,45 +14,52 @@ const LoginPage: React.FC<LoginProps> = (props: LoginProps) => {
   const [usernameInput, setUsernameInput] = React.useState<string>("");
   const [passwordInput, setPasswordInput] = React.useState<string>("");
 
-  function handleUsernameChange(event: React.ChangeEvent<HTMLInputElement>) {
+  // This could be used, somehow... Fun fact: the set function that comes with React state variables
+  // has to be used in order to update the variable, so just using set on a map won't update it properly.
+  const [timesSinceLastAttempt, setTimesSinceLastAttempt] = React.useState<
+    Map<string, number>
+  >(new Map());
+
+  function handleUsernameChange(event: {
+    target: { value: React.SetStateAction<string> };
+  }) {
     setUsernameInput(event.target.value);
   }
 
-  function handlePasswordChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handlePasswordChange(event: {
+    target: { value: React.SetStateAction<string> };
+  }) {
     setPasswordInput(event.target.value);
   }
 
-  function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleFormSubmit(event: { preventDefault: () => void }) {
     event.preventDefault();
     setUsernameError("");
     setPasswordError("");
-    const username = usernameInput.trim();
-    if (!username) {
+    if (!usernameInput) {
       setUsernameError("Username is missing!");
       return;
     } else if (!passwordInput) {
       setPasswordError("Password is missing!");
       return;
     }
-    const users = getUsersBackend();
-    const dbUser = users.find(
-      (user) => user.username.toLowerCase() === username.toLowerCase()
-    );
+    // TODO: might want to add rate-limiting here!
+    const users = localStorage.getItem("users");
+    const usersDeserialized: User[] = users ? JSON.parse(users!!) : [];
+    const dbUser: User | undefined = usersDeserialized.find((user) => {
+      return user.username == usernameInput;
+    });
     if (!dbUser) {
       setUsernameError("Username doesn't exist!");
       return;
     }
-    if (dbUser.password === passwordInput) {
-      const loggedInUser = { ...dbUser, loggedIn: true };
-      setUsersBackend(
-        users.map((user) => ({
-          ...user,
-          loggedIn: user.id === loggedInUser.id,
-        }))
-      );
-      props.handleLogin(loggedInUser);
+    if (dbUser.password == passwordInput) {
+      dbUser.loggedIn = true;
+      localStorage.setItem("users", JSON.stringify(usersDeserialized));
+      props.handleLogin(dbUser!!);
     } else {
       setPasswordError("Password doesn't match!");
+      return;
     }
   }
 
@@ -65,30 +71,25 @@ const LoginPage: React.FC<LoginProps> = (props: LoginProps) => {
           <br />
           <input
             id="username-field"
-            autoComplete="username"
             value={usernameInput}
             onChange={handleUsernameChange}
           />
-          {usernameError && <span role="alert">{usernameError}</span>}
+          <span hidden={!usernameError}> {usernameError} </span>
         </div>
         <div>
           <label htmlFor="password-field">Password:</label>
           <br />
           <input
             id="password-field"
-            type="password"
-            autoComplete="current-password"
             value={passwordInput}
             onChange={handlePasswordChange}
           />
-          {passwordError && <span role="alert">{passwordError}</span>}
+          <span hidden={!passwordError}> {passwordError} </span>
         </div>
-        <button type="submit">Log in</button>
+        <button>login</button>
         <p>
           Not registered?{" "}
-          <button type="button" onClick={props.handleRegister}>
-            Create an account
-          </button>
+          <button onClick={props.handleRegister}>Create an account</button>
         </p>
       </form>
     </div>

@@ -1,4 +1,3 @@
-import { create } from "domain";
 import { Post, User } from "./types";
 
 const authors = ["ruby", "opal", "onyx", "emerald", "pyrite", "gold", "silver"];
@@ -12,60 +11,70 @@ const postsBodies = [
   "Laoreet id donec ultrices tincidunt. A arcu cursus vitae congue mauris rhoncus.",
 ];
 
-const Now = new Date();
+export const getPostsBackend = (): Post[] => {
+  const posts = localStorage.getItem("posts");
+  return posts
+    ? (JSON.parse(posts) as Post[]).map((post) => ({
+        ...post,
+        when: new Date(post.when),
+      }))
+    : [];
+};
 
-export const createPost = (
-  id: number,
-  author: string,
-  text: string
-): Post[] => {
-  let currentPosts: Array<Post> = JSON.parse(localStorage.getItem("posts")!!);
-  currentPosts.push({
+export const setPostsBackend = (posts: Post[]): void => {
+  localStorage.setItem("posts", JSON.stringify(posts));
+};
+
+export const createPost = (id: number, author: string, text: string): Post => {
+  return {
     id,
     author,
     text,
-    when: new Date(Now.getTime() - Math.random() * 1000 * 60 * 60 * 24 * 2),
+    when: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 2),
     likeCount: Math.floor(Math.random() * 250),
-  });
-  localStorage.setItem("posts", JSON.stringify(currentPosts));
-  return currentPosts;
+  };
 };
 
-const posts: Post[] = authors.map(
-  (author, idx) => createPost(idx, author, postsBodies[idx])[-1]
+const posts: Post[] = authors.map((author, idx) =>
+  createPost(idx, author, postsBodies[idx])
 );
 
 export const loadInitialData = function () {
   if (!localStorage.getItem("posts")) {
-    localStorage.setItem("posts", JSON.stringify(posts));
+    setPostsBackend(posts);
   }
   if (!localStorage.getItem("users")) {
     localStorage.setItem("users", JSON.stringify([]));
   }
 };
 
-export const getLoggedInUser = function () {
+export const getUsersBackend = (): User[] => {
   const users = localStorage.getItem("users");
-  const usersDeserialized: User[] = JSON.parse(users!!);
-  return usersDeserialized.find((user) => user.loggedIn);
+  return users ? (JSON.parse(users) as User[]) : [];
+};
+
+export const setUsersBackend = (users: User[]): void => {
+  localStorage.setItem("users", JSON.stringify(users));
+};
+
+export const getLoggedInUser = function (): User | undefined {
+  return getUsersBackend().find((user) => user.loggedIn);
 };
 
 export const loadMoreData = () => {
-  let currentPosts: Array<Post> = JSON.parse(localStorage.getItem("posts")!!);
-  let currentCount = currentPosts.length;
-  createPost(
-    currentCount,
-    authors[(authors.length * Math.random()) | 0],
-    postsBodies[(postsBodies.length * Math.random()) | 0]
+  const currentPosts = getPostsBackend();
+  const firstId = currentPosts.reduce(
+    (maxId, post) => Math.max(maxId, post.id),
+    -1
+  ) + 1;
+  const morePosts = Array.from({ length: 3 }, (_, index) =>
+    createPost(
+      firstId + index,
+      authors[Math.floor(Math.random() * authors.length)],
+      postsBodies[Math.floor(Math.random() * postsBodies.length)]
+    )
   );
-  createPost(
-    currentCount + 1,
-    authors[(authors.length * Math.random()) | 0],
-    postsBodies[(postsBodies.length * Math.random()) | 0]
-  );
-  return createPost(
-    currentCount + 2,
-    authors[(authors.length * Math.random()) | 0],
-    postsBodies[(postsBodies.length * Math.random()) | 0]
-  );
+  const updatedPosts = [...currentPosts, ...morePosts];
+  setPostsBackend(updatedPosts);
+  return updatedPosts;
 };
